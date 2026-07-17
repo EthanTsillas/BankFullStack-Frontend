@@ -1,43 +1,61 @@
 import { useState } from "react";
 
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
+
+function Status({ kind, children }) {
+  // Icon + word + color together, so no state relies on color alone
+  const ok = kind === "ok";
+  return (
+    <p className={`status ${ok ? "status-ok" : "status-err"}`} role={ok ? "status" : "alert"}>
+      <span className="status-icon" aria-hidden="true">{ok ? "✓" : "✕"}</span>
+      <span>
+        <strong>{ok ? "Success: " : "Error: "}</strong>
+        {children}
+      </span>
+    </p>
+  );
+}
 
 export default function Login({ onLogin }) {
   const [mode, setMode] = useState("login"); // "login" | "forgot"
-
-  // login fields
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-
-  // forgot-password fields
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
-
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function switchMode(next) {
+    setMode(next);
+    setError("");
+    setMessage("");
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
     setError("");
     setMessage("");
+    setBusy(true);
 
     try {
       const res = await fetch(`${API_BASE}/api/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ login_username: username, password: password }),
+        body: JSON.stringify({ login_username: username, password }),
       });
       const data = await res.json();
 
       if (!res.ok) {
-        setError(typeof data.detail === "string" ? data.detail : "Login failed.");
+        setError(typeof data.detail === "string" ? data.detail : "Check your username and password, then try again.");
         return;
       }
-
-      // server now returns { access_token, token_type, account }
       onLogin(data.account, data.access_token);
     } catch {
-      setError("Could not reach the server. Is it running?");
+      setError("We couldn't reach the server. Check that it's running, then try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -45,6 +63,7 @@ export default function Login({ onLogin }) {
     e.preventDefault();
     setError("");
     setMessage("");
+    setBusy(true);
 
     try {
       const res = await fetch(`${API_BASE}/api/reset-password`, {
@@ -55,183 +74,120 @@ export default function Login({ onLogin }) {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(typeof data.detail === "string" ? data.detail : "Reset failed.");
+        setError(typeof data.detail === "string" ? data.detail : "We couldn't reset that password.");
         return;
       }
-
-      setMessage("Password updated. You can log in with it now.");
+      setMessage("Your password is updated. Log in with it below.");
       setMode("login");
       setEmail("");
       setNewPassword("");
     } catch {
-      setError("Could not reach the server. Is it running?");
+      setError("We couldn't reach the server. Check that it's running, then try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div style={styles.wrapper}>
+    <div className="page page-narrow">
       {mode === "login" ? (
-        <form onSubmit={handleLogin} style={styles.form}>
-          <h2 style={styles.title}>Log in</h2>
+        <>
+          <h1>Log in</h1>
+          <p className="lede">Welcome back. Enter your details to open your account.</p>
 
-          {message && <p style={styles.success}>{message}</p>}
-          {error && <p style={styles.error}>{error}</p>}
+          {message && <Status kind="ok">{message}</Status>}
+          {error && <Status kind="err">{error}</Status>}
 
-          <label style={styles.label}>
-            Username
-            <input
-              style={styles.input}
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          </label>
+          <form className="card" onSubmit={handleLogin}>
+            <div className="field">
+              <label htmlFor="login-username">Username</label>
+              <input
+                id="login-username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                required
+              />
+            </div>
 
-          <label style={styles.label}>
-            Password
-            <input
-              style={styles.input}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
+            <div className="field">
+              <label htmlFor="login-password">Password</label>
+              <div className="input-row">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
 
-          <button type="submit" style={styles.button}>
-            Log in
-          </button>
+            <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+              {busy ? "Logging in…" : "Log in"}
+            </button>
 
-          <button
-            type="button"
-            style={styles.linkButton}
-            onClick={() => {
-              setMode("forgot");
-              setError("");
-              setMessage("");
-            }}
-          >
-            Forgot password?
-          </button>
-        </form>
+            <button type="button" className="btn-quiet" onClick={() => switchMode("forgot")}>
+              Forgot your password?
+            </button>
+          </form>
+        </>
       ) : (
-        <form onSubmit={handleReset} style={styles.form}>
-          <h2 style={styles.title}>Reset password</h2>
+        <>
+          <h1>Reset your password</h1>
+          <p className="lede">Enter the email on your account and choose a new password.</p>
 
-          {error && <p style={styles.error}>{error}</p>}
+          {error && <Status kind="err">{error}</Status>}
 
-          <label style={styles.label}>
-            Account email
-            <input
-              style={styles.input}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
+          <form className="card" onSubmit={handleReset}>
+            <div className="field">
+              <label htmlFor="reset-email">Account email</label>
+              <input
+                id="reset-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                required
+              />
+            </div>
 
-          <label style={styles.label}>
-            New password
-            <input
-              style={styles.input}
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="8+ chars, upper, lower, number, symbol"
-            />
-          </label>
+            <div className="field">
+              <label htmlFor="reset-password">New password</label>
+              <input
+                id="reset-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+                required
+              />
+              <p className="help">
+                At least 8 characters, including an uppercase letter, a lowercase
+                letter, a number, and a symbol.
+              </p>
+            </div>
 
-          <button type="submit" style={styles.button}>
-            Set new password
-          </button>
+            <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Set new password"}
+            </button>
 
-          <button
-            type="button"
-            style={styles.linkButton}
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
-          >
-            Back to log in
-          </button>
-        </form>
+            <button type="button" className="btn-quiet" onClick={() => switchMode("login")}>
+              Back to log in
+            </button>
+          </form>
+        </>
       )}
     </div>
   );
 }
-
-const styles = {
-  wrapper: {
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    minHeight: "80vh",
-  },
-  form: {
-    width: "100%",
-    maxWidth: 340,
-    display: "flex",
-    flexDirection: "column",
-    gap: "1.1rem",
-  },
-  title: {
-    fontFamily: "Fraunces, serif",
-    color: "#0b3d2e",
-    margin: 0,
-  },
-  label: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.35rem",
-    fontSize: "0.85rem",
-    color: "#6b6455",
-    fontWeight: 600,
-  },
-  input: {
-    border: "none",
-    borderBottom: "1.5px solid #d8d2c2",
-    background: "transparent",
-    padding: "0.5rem 0.1rem",
-    fontSize: "1rem",
-    outline: "none",
-    color: "#1c1c1c", // black text so it's visible on the light background
-  },
-  button: {
-    marginTop: "0.5rem",
-    padding: "0.8rem",
-    border: "none",
-    borderRadius: 6,
-    background: "#0b3d2e",
-    color: "#faf8f2",
-    fontWeight: 600,
-    fontSize: "0.95rem",
-    cursor: "pointer",
-  },
-  linkButton: {
-    background: "none",
-    border: "none",
-    color: "#0b3d2e",
-    fontSize: "0.85rem",
-    textDecoration: "underline",
-    cursor: "pointer",
-    padding: 0,
-  },
-  error: {
-    background: "#fbeceb",
-    border: "1px solid #f0c7c4",
-    color: "#b3261e",
-    fontSize: "0.85rem",
-    padding: "0.6rem 0.8rem",
-    borderRadius: 6,
-    margin: 0,
-  },
-  success: {
-    background: "#eaf3ee",
-    border: "1px solid #bcd8c7",
-    color: "#0b3d2e",
-    fontSize: "0.85rem",
-    padding: "0.6rem 0.8rem",
-    borderRadius: 6,
-    margin: 0,
-  },
-};

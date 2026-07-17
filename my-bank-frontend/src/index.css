@@ -1,111 +1,300 @@
+/* Ledger & Co. — global stylesheet
+   Accessibility notes:
+   - Atkinson Hyperlegible: designed to disambiguate letterforms (b/d, rn/m) for readers
+     with dyslexia or low vision. IBM Plex Mono for money and account numbers.
+   - Meaning is never carried by color alone: every state pairs color with an icon + word.
+   - Focus is a thick blue ring, visible on both light and dark surfaces.
+   - Sentence case throughout; all-caps is harder to read for dyslexic users.
+*/
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap");
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --ink: #123b2f;        /* brand green — buttons, headings */
+  --ink-dark: #0c2b22;
+  --paper: #fbfaf7;      /* page background */
+  --card: #ffffff;
+  --text: #1a1c1b;       /* 15:1 contrast on paper */
+  --muted: #52564f;      /* 7:1 contrast — still AA for small text */
+  --line: #d9d6cc;
+  --link: #1849c6;       /* interactive blue: focus rings, links */
+  --ok-bg: #e8f2ec;  --ok-border: #9dc4ab;  --ok-text: #14532d;
+  --err-bg: #fdeeee; --err-border: #e7a6a1; --err-text: #8c1d18;
+  --radius: 8px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+* { box-sizing: border-box; }
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
+html { font-size: 100%; }
 
 body {
   margin: 0;
+  background: var(--paper);
+  color: var(--text);
+  font-family: "Atkinson Hyperlegible", Verdana, sans-serif;
+  font-size: 1.0625rem;      /* 17px base: slightly larger aids readability */
+  line-height: 1.6;
+  letter-spacing: 0.01em;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
+/* ---------- Focus: one loud, consistent ring everywhere ---------- */
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
   border-radius: 4px;
-  color: var(--text-h);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* ---------- Skip link for keyboard users ---------- */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--ink);
+  color: #fff;
+  padding: 0.6rem 1rem;
+  z-index: 10;
+}
+.skip-link:focus-visible { left: 0.5rem; top: 0.5rem; }
+
+/* ---------- App shell ---------- */
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.5rem;
+  background: var(--ink);
+  color: #fff;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: #fff;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0.25rem 0.25rem;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 2px solid #d8c37a;
+  border-radius: 50%;
+  color: #d8c37a;
+  font-size: 1rem;
+  flex: none;
+}
+
+.header-user { display: flex; align-items: center; gap: 0.9rem; font-size: 0.95rem; }
+
+main { flex: 1; width: 100%; }
+
+/* ---------- Content layout ---------- */
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.page-narrow { max-width: 440px; }
+
+h1, h2 { line-height: 1.25; margin: 0 0 0.5rem; }
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.45rem; }
+
+.lede { color: var(--muted); margin: 0 0 2rem; max-width: 46ch; }
+
+/* ---------- Cards & forms ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+}
+
+.field { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.15rem; }
+
+.field label { font-weight: 700; font-size: 0.95rem; }
+
+.field .help { font-size: 0.9rem; color: var(--muted); margin: 0; }
+
+.field input {
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  padding: 0.65rem 0.75rem;
+  min-height: 44px;              /* comfortable touch target */
+}
+.field input:hover { border-color: #b9b5a8; }
+.field input[aria-invalid="true"] { border-color: var(--err-border); }
+
+.input-row { display: flex; gap: 0.5rem; }
+.input-row input { flex: 1; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  font: inherit;
+  font-weight: 700;
+  border-radius: 6px;
+  padding: 0.7rem 1.3rem;
+  min-height: 44px;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+
+.btn-primary { background: var(--ink); color: #fff; }
+.btn-primary:hover { background: var(--ink-dark); }
+
+.btn-secondary { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn-secondary:hover { background: var(--ink); color: #fff; }
+
+.btn-quiet {
+  background: none;
+  border: none;
+  color: var(--link);
+  text-decoration: underline;
+  padding: 0.4rem 0.25rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.btn-block { width: 100%; }
+
+.btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- Status messages: icon + word + color, never color alone ---------- */
+.status {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  border-radius: 6px;
+  padding: 0.75rem 0.9rem;
+  margin: 0 0 1.15rem;
+  border: 1.5px solid;
+  font-size: 0.98rem;
+}
+.status .status-icon { flex: none; font-weight: 700; }
+.status-ok  { background: var(--ok-bg);  border-color: var(--ok-border);  color: var(--ok-text); }
+.status-err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+
+/* ---------- Dashboard ---------- */
+.balance-panel {
+  background: var(--ink);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-top: 6px solid #d8c37a;   /* passbook stitch */
+}
+
+.balance-label { margin: 0 0 0.25rem; font-size: 0.98rem; color: #cfe0d6; }
+
+.balance-amount {
+  margin: 0;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 2.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+
+.tab {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.55rem 1.05rem;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.tab[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+.detail-list { margin: 0; }
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.detail-row:last-child { border-bottom: none; }
+.detail-row dt { color: var(--muted); }
+.detail-row dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+
+.mono { font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+
+/* Transactions: direction shown by icon + word + sign, not color alone */
+.txn { display: flex; align-items: center; gap: 0.85rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.txn:last-child { border-bottom: none; }
+
+.txn-icon {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  border: 2px solid;
+}
+.txn-icon-in  { border-color: var(--ok-border);  color: var(--ok-text);  background: var(--ok-bg); }
+.txn-icon-out { border-color: var(--err-border); color: var(--err-text); background: var(--err-bg); }
+
+.txn-body { flex: 1; min-width: 0; }
+.txn-type { font-weight: 700; margin: 0; }
+.txn-time { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.txn-amount { font-family: "IBM Plex Mono", monospace; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.empty { color: var(--muted); margin: 0.5rem 0; }
+
+/* ---------- Danger zone (close account) ---------- */
+.danger-card {
+  margin-top: 1.5rem;
+  border: 1.5px solid var(--err-border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 1.5rem;
+}
+.danger-card h2 { color: var(--err-text); }
+
+.btn-danger { background: var(--err-text); color: #fff; }
+.btn-danger:hover { background: #6e1713; }
+
+/* ---------- Home ---------- */
+.home-hero { text-align: left; padding-top: 2rem; }
+.home-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.5rem; }
+
+/* ---------- Footer ---------- */
+.site-footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+  padding: 1.1rem 1.5rem;
+}
+
+/* ---------- Motion & preferences ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .tab, .field input { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+}
+
+@media (max-width: 480px) {
+  .site-header { flex-wrap: wrap; }
+  .balance-amount { font-size: 1.9rem; }
 }

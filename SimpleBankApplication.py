@@ -310,4 +310,19 @@ def reset_password(payload: ResetPasswordRequest):
     return {"reset": True}
 
 
+# Close account: verifies the password, then permanently deletes the account
+@app.delete("/api/accounts/{user_id}")
+def delete_account(user_id: int, payload: PasswordRequest, current: dict = Depends(get_current_account)):
+    if current["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="You can only close your own account.")
+
+    # re-check the password before anything destructive, even with a valid token
+    try:
+        ph.verify(current["password"], payload.password)
+    except argon2.exceptions.VerifyMismatchError:
+        raise HTTPException(status_code=401, detail="That password is incorrect.")
+
+    collection.delete_one({"user_id": user_id})
+    return {"deleted": True}
+
 # run it:  uvicorn main:app --reload

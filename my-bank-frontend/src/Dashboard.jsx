@@ -1,15 +1,35 @@
 import { useState } from "react";
 
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
 
-export default function Dashboard({ account, token, onLogout, onAccountUpdate }) {
-  // every protected request must carry the token, like showing a wristband at the door
-  const authHeaders = { Authorization: `Bearer ${token}` };
+const money = (n) =>
+  Number(n).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+function Status({ kind, children }) {
+  const ok = kind === "ok";
+  return (
+    <p className={`status ${ok ? "status-ok" : "status-err"}`} role={ok ? "status" : "alert"}>
+      <span className="status-icon" aria-hidden="true">{ok ? "✓" : "✕"}</span>
+      <span>
+        <strong>{ok ? "Success: " : "Error: "}</strong>
+        {children}
+      </span>
+    </p>
+  );
+}
+
+export default function Dashboard({ account, token, onAccountUpdate, onLogout }) {
   const [tab, setTab] = useState("info"); // "info" | "deposit" | "withdraw" | "history"
   const [amount, setAmount] = useState("");
   const [transactions, setTransactions] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [closing, setClosing] = useState(false); // has the user opened the close-account confirm?
+  const [closePassword, setClosePassword] = useState("");
+
+  // every protected request carries the token, like showing a wristband at the door
+  const authHeaders = { Authorization: `Bearer ${token}` };
 
   function switchTab(next) {
     setTab(next);
@@ -26,9 +46,9 @@ export default function Dashboard({ account, token, onLogout, onAccountUpdate })
       });
       const data = await res.json();
       if (res.ok) setTransactions(data.transactions);
-      else setError("Could not load transactions.");
+      else setError("We couldn't load your transactions. Try again in a moment.");
     } catch {
-      setError("Could not reach the server.");
+      setError("We couldn't reach the server.");
     }
   }
 
@@ -36,6 +56,7 @@ export default function Dashboard({ account, token, onLogout, onAccountUpdate })
     e.preventDefault();
     setMessage("");
     setError("");
+    setBusy(true);
 
     try {
       const res = await fetch(`${API_BASE}/api/accounts/${account.user_id}/${kind}`, {
@@ -46,230 +67,216 @@ export default function Dashboard({ account, token, onLogout, onAccountUpdate })
       const data = await res.json();
 
       if (!res.ok) {
-        setError(typeof data.detail === "string" ? data.detail : "Request failed.");
+        setError(typeof data.detail === "string" ? data.detail : "That didn't go through. Check the amount and try again.");
         return;
       }
 
-      onAccountUpdate(data); // updated balance comes back from the server
-      setMessage(`${kind === "deposit" ? "Deposited" : "Withdrew"} $${amount}. New balance: $${data.user_balance}`);
+      onAccountUpdate(data);
+      setMessage(
+        `${kind === "deposit" ? "Deposited" : "Withdrew"} ${money(amount)}. Your new balance is ${money(data.user_balance)}.`
+      );
       setAmount("");
     } catch {
-      setError("Could not reach the server.");
+      setError("We couldn't reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCloseAccount(e) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/accounts/${account.user_id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", ...authHeaders },
+        body: JSON.stringify({ password: closePassword }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(typeof data.detail === "string" ? data.detail : "We couldn't close the account.");
+        return;
+      }
+
+      onLogout(); // account is gone; end the session
+    } catch {
+      setError("We couldn't reach the server.");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div style={styles.wrapper}>
-      <div style={styles.header}>
-        <div>
-          <h2 style={styles.title}>Welcome, {account.user_name}</h2>
-          <p style={styles.balance}>Balance: ${account.user_balance}</p>
-        </div>
-        <button style={styles.logout} onClick={onLogout}>
-          Log off
-        </button>
+    <div className="page">
+      <h1>Welcome, {account.user_name}</h1>
+
+      <div className="balance-panel">
+        <p className="balance-label">Available balance</p>
+        <p className="balance-amount">{money(account.user_balance)}</p>
       </div>
 
-      <div style={styles.tabs}>
-        <button style={tab === "info" ? styles.tabActive : styles.tab} onClick={() => switchTab("info")}>
-          Account Info
-        </button>
-        <button style={tab === "deposit" ? styles.tabActive : styles.tab} onClick={() => switchTab("deposit")}>
-          Deposit
-        </button>
-        <button style={tab === "withdraw" ? styles.tabActive : styles.tab} onClick={() => switchTab("withdraw")}>
-          Withdraw
-        </button>
-        <button style={tab === "history" ? styles.tabActive : styles.tab} onClick={() => switchTab("history")}>
-          Transactions
-        </button>
-      </div>
+      <nav className="tabs" aria-label="Account sections">
+        {[
+          ["info", "Account details"],
+          ["deposit", "Deposit"],
+          ["withdraw", "Withdraw"],
+          ["history", "Transactions"],
+        ].map(([key, label]) => (
+          <button key={key} className="tab" aria-pressed={tab === key} onClick={() => switchTab(key)}>
+            {label}
+          </button>
+        ))}
+      </nav>
 
-      {message && <p style={styles.success}>{message}</p>}
-      {error && <p style={styles.error}>{error}</p>}
+      <div aria-live="polite">
+        {message && <Status kind="ok">{message}</Status>}
+        {error && <Status kind="err">{error}</Status>}
+      </div>
 
       {tab === "info" && (
-        <div style={styles.card}>
-          <Row label="Account No." value={account.user_id} />
-          <Row label="Name" value={account.user_name} />
-          <Row label="Email" value={account.user_email} />
-          <Row label="Username" value={account.login_username} />
-          <Row label="Opened" value={account.creation_date} />
-          <Row label="Balance" value={`$${account.user_balance}`} />
-        </div>
+        <>
+          <div className="card">
+            <h2>Account details</h2>
+            <dl className="detail-list">
+              <div className="detail-row">
+                <dt>Account number</dt>
+                <dd className="mono">{account.user_id}</dd>
+              </div>
+              <div className="detail-row">
+                <dt>Name</dt>
+                <dd>{account.user_name}</dd>
+              </div>
+              <div className="detail-row">
+                <dt>Email</dt>
+                <dd>{account.user_email}</dd>
+              </div>
+              <div className="detail-row">
+                <dt>Username</dt>
+                <dd>{account.login_username}</dd>
+              </div>
+              <div className="detail-row">
+                <dt>Opened</dt>
+                <dd>{new Date(account.creation_date).toLocaleDateString()}</dd>
+              </div>
+              <div className="detail-row">
+                <dt>Balance</dt>
+                <dd className="mono">{money(account.user_balance)}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="danger-card">
+            <h2>Close this account</h2>
+            {!closing ? (
+              <>
+                <p>
+                  Closing your account permanently deletes it, including your
+                  transaction history{account.user_balance > 0 && (
+                    <> and your remaining balance of <strong>{money(account.user_balance)}</strong></>
+                  )}. This can't be undone.
+                </p>
+                <button className="btn btn-danger" onClick={() => setClosing(true)}>
+                  Close account…
+                </button>
+              </>
+            ) : (
+              <form onSubmit={handleCloseAccount}>
+                <div className="field">
+                  <label htmlFor="close-password">Enter your password to confirm</label>
+                  <input
+                    id="close-password"
+                    type="password"
+                    value={closePassword}
+                    onChange={(e) => setClosePassword(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <p className="help">
+                    This permanently deletes account {account.user_id}. There is no way back.
+                  </p>
+                </div>
+                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <button className="btn btn-danger" type="submit" disabled={busy}>
+                    {busy ? "Closing…" : "Permanently close account"}
+                  </button>
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    onClick={() => {
+                      setClosing(false);
+                      setClosePassword("");
+                      setError("");
+                    }}
+                  >
+                    Keep my account
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </>
       )}
 
       {(tab === "deposit" || tab === "withdraw") && (
-        <form style={styles.card} onSubmit={(e) => handleMoney(e, tab)}>
-          <label style={styles.label}>
-            Amount to {tab}
+        <form className="card" onSubmit={(e) => handleMoney(e, tab)}>
+          <h2>{tab === "deposit" ? "Deposit money" : "Withdraw money"}</h2>
+          <div className="field">
+            <label htmlFor="amount">Amount in dollars</label>
             <input
-              style={styles.input}
+              id="amount"
               type="number"
+              inputMode="numeric"
               min="1"
+              step="1"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               required
             />
-          </label>
-          <button type="submit" style={styles.button}>
-            {tab === "deposit" ? "Deposit" : "Withdraw"}
+            {tab === "withdraw" && (
+              <p className="help">You can withdraw up to {money(account.user_balance)}.</p>
+            )}
+          </div>
+          <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+            {busy
+              ? "Working…"
+              : tab === "deposit"
+                ? `Deposit${amount ? ` ${money(amount)}` : ""}`
+                : `Withdraw${amount ? ` ${money(amount)}` : ""}`}
           </button>
         </form>
       )}
 
       {tab === "history" && (
-        <div style={styles.card}>
-          {transactions === null && <p>Loading…</p>}
-          {transactions && transactions.length === 0 && <p>No transactions yet.</p>}
+        <div className="card">
+          <h2>Transactions</h2>
+          {transactions === null && <p className="empty">Loading your transactions…</p>}
+          {transactions && transactions.length === 0 && (
+            <p className="empty">No transactions yet. Your first deposit will show up here.</p>
+          )}
           {transactions &&
-            transactions.map((t, i) => (
-              <Row
-                key={i}
-                label={t.type}
-                value={`$${t.amount} — ${new Date(t.time).toLocaleString()}`}
-              />
-            ))}
+            transactions.map((t, i) => {
+              const isDeposit = t.type === "Deposit";
+              return (
+                <div className="txn" key={i}>
+                  <span className={`txn-icon ${isDeposit ? "txn-icon-in" : "txn-icon-out"}`} aria-hidden="true">
+                    {isDeposit ? "↓" : "↑"}
+                  </span>
+                  <span className="txn-body">
+                    <p className="txn-type">{isDeposit ? "Deposit in" : "Withdrawal out"}</p>
+                    <p className="txn-time">{new Date(t.time).toLocaleString()}</p>
+                  </span>
+                  <span className="txn-amount">
+                    {isDeposit ? "+" : "−"}
+                    {money(t.amount)}
+                  </span>
+                </div>
+              );
+            })}
         </div>
       )}
     </div>
   );
 }
-
-function Row({ label, value }) {
-  return (
-    <div style={styles.row}>
-      <span style={styles.rowLabel}>{label}</span>
-      <span style={styles.rowValue}>{String(value)}</span>
-    </div>
-  );
-}
-
-const styles = {
-  wrapper: {
-    maxWidth: 560,
-    margin: "0 auto",
-    padding: "1rem 1.5rem 3rem",
-    color: "#1c1c1c",
-  },
-  header: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: "1.5rem",
-  },
-  title: {
-    fontFamily: "Fraunces, serif",
-    color: "#0b3d2e",
-    margin: "0 0 0.25rem",
-  },
-  balance: {
-    margin: 0,
-    color: "#6b6455",
-    fontWeight: 600,
-  },
-  logout: {
-    background: "transparent",
-    border: "1.5px solid #0b3d2e",
-    color: "#0b3d2e",
-    borderRadius: 6,
-    padding: "0.5rem 1rem",
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-  tabs: {
-    display: "flex",
-    gap: "0.5rem",
-    marginBottom: "1.25rem",
-    flexWrap: "wrap",
-  },
-  tab: {
-    background: "transparent",
-    border: "1px solid #d8d2c2",
-    borderRadius: 999,
-    padding: "0.45rem 0.9rem",
-    fontSize: "0.85rem",
-    cursor: "pointer",
-    color: "#1c1c1c",
-  },
-  tabActive: {
-    background: "#0b3d2e",
-    border: "1px solid #0b3d2e",
-    borderRadius: 999,
-    padding: "0.45rem 0.9rem",
-    fontSize: "0.85rem",
-    cursor: "pointer",
-    color: "#faf8f2",
-    fontWeight: 600,
-  },
-  card: {
-    background: "#fff",
-    border: "1px solid #d8d2c2",
-    borderRadius: 10,
-    padding: "1.25rem",
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.75rem",
-  },
-  row: {
-    display: "flex",
-    justifyContent: "space-between",
-    gap: "1rem",
-    borderBottom: "1px solid #eee8da",
-    paddingBottom: "0.5rem",
-  },
-  rowLabel: {
-    fontSize: "0.8rem",
-    fontWeight: 600,
-    color: "#6b6455",
-    textTransform: "uppercase",
-  },
-  rowValue: {
-    fontSize: "0.95rem",
-    textAlign: "right",
-    color: "#1c1c1c",
-  },
-  label: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.35rem",
-    fontSize: "0.85rem",
-    color: "#6b6455",
-    fontWeight: 600,
-  },
-  input: {
-    border: "none",
-    borderBottom: "1.5px solid #d8d2c2",
-    background: "transparent",
-    padding: "0.5rem 0.1rem",
-    fontSize: "1rem",
-    outline: "none",
-    color: "#1c1c1c",
-  },
-  button: {
-    padding: "0.8rem",
-    border: "none",
-    borderRadius: 6,
-    background: "#0b3d2e",
-    color: "#faf8f2",
-    fontWeight: 600,
-    fontSize: "0.95rem",
-    cursor: "pointer",
-  },
-  error: {
-    background: "#fbeceb",
-    border: "1px solid #f0c7c4",
-    color: "#b3261e",
-    fontSize: "0.85rem",
-    padding: "0.6rem 0.8rem",
-    borderRadius: 6,
-  },
-  success: {
-    background: "#eaf3ee",
-    border: "1px solid #bcd8c7",
-    color: "#0b3d2e",
-    fontSize: "0.85rem",
-    padding: "0.6rem 0.8rem",
-    borderRadius: 6,
-  },
-};

@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
 const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
 const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.com$/;
 
-export default function CreateAccount() {
+export default function CreateAccount({ onDone }) {
   const [form, setForm] = useState({
     user_name: "",
     user_email: "",
@@ -13,6 +13,7 @@ export default function CreateAccount() {
     confirm_password: "",
   });
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [account, setAccount] = useState(null); // set on success
 
   function handleChange(e) {
@@ -21,11 +22,11 @@ export default function CreateAccount() {
 
   function validate() {
     if (!form.user_name.trim()) return "Enter your full name.";
-    if (!EMAIL_PATTERN.test(form.user_email)) return "Enter a valid email.";
+    if (!EMAIL_PATTERN.test(form.user_email)) return "Enter a valid email address, like name@example.com.";
     if (!form.login_username.trim()) return "Choose a username.";
     if (!PASSWORD_PATTERN.test(form.password))
-      return "Password needs 8+ chars with upper, lower, number, and symbol.";
-    if (form.password !== form.confirm_password) return "Passwords don't match.";
+      return "Your password needs at least 8 characters, with an uppercase letter, a lowercase letter, a number, and a symbol.";
+    if (form.password !== form.confirm_password) return "The two passwords don't match.";
     return null;
   }
 
@@ -34,6 +35,7 @@ export default function CreateAccount() {
     const problem = validate();
     if (problem) return setError(problem);
     setError("");
+    setBusy(true);
 
     try {
       const res = await fetch(`${API_BASE}/api/accounts`, {
@@ -49,78 +51,140 @@ export default function CreateAccount() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(typeof data.detail === "string" ? data.detail : "Please check your details.");
+        setError(typeof data.detail === "string" ? data.detail : "Check your details, then try again.");
         return;
       }
       setAccount(data);
     } catch {
-      setError("Could not reach the server. Is it running?");
+      setError("We couldn't reach the server. Check that it's running, then try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
-  // ---- success view ----
   if (account) {
     return (
-      <div style={styles.wrapper}>
-        <div style={styles.form}>
-          <h2 style={styles.title}>Account created ✓</h2>
-          <p>Your account number is:</p>
-          <p style={styles.accountId}>{account.user_id}</p>
-          <p style={styles.hint}>Save this — you'll use it to look up your account.</p>
+      <div className="page page-narrow">
+        <h1>Your account is open</h1>
+        <p className="lede">Keep your account number somewhere safe — it identifies your account.</p>
+
+        <div className="card">
+          <dl className="detail-list">
+            <div className="detail-row">
+              <dt>Account number</dt>
+              <dd className="mono">{account.user_id}</dd>
+            </div>
+            <div className="detail-row">
+              <dt>Name</dt>
+              <dd>{account.user_name}</dd>
+            </div>
+            <div className="detail-row">
+              <dt>Username</dt>
+              <dd>{account.login_username}</dd>
+            </div>
+          </dl>
         </div>
+
+        <p style={{ marginTop: "1.25rem" }}>
+          <button className="btn btn-primary" onClick={onDone}>
+            Continue to log in
+          </button>
+        </p>
       </div>
     );
   }
 
-  // ---- form view ----
   return (
-    <div style={styles.wrapper}>
-      <form onSubmit={handleSubmit} style={styles.form}>
-        <h2 style={styles.title}>Open a new account</h2>
+    <div className="page page-narrow">
+      <h1>Open an account</h1>
+      <p className="lede">A few details and you're set. Everything can be reviewed later from your dashboard.</p>
 
-        {error && <p style={styles.error}>{error}</p>}
+      {error && (
+        <p className="status status-err" role="alert">
+          <span className="status-icon" aria-hidden="true">✕</span>
+          <span>
+            <strong>Error: </strong>
+            {error}
+          </span>
+        </p>
+      )}
 
-        <label style={styles.label}>
-          Full name
-          <input style={styles.input} name="user_name" value={form.user_name} onChange={handleChange} />
-        </label>
+      <form className="card" onSubmit={handleSubmit} noValidate>
+        <div className="field">
+          <label htmlFor="ca-name">Full name</label>
+          <input
+            id="ca-name"
+            name="user_name"
+            type="text"
+            value={form.user_name}
+            onChange={handleChange}
+            autoComplete="name"
+            required
+          />
+        </div>
 
-        <label style={styles.label}>
-          Email
-          <input style={styles.input} name="user_email" type="email" value={form.user_email} onChange={handleChange} />
-        </label>
+        <div className="field">
+          <label htmlFor="ca-email">Email</label>
+          <input
+            id="ca-email"
+            name="user_email"
+            type="email"
+            value={form.user_email}
+            onChange={handleChange}
+            autoComplete="email"
+            required
+          />
+        </div>
 
-        <label style={styles.label}>
-          Username
-          <input style={styles.input} name="login_username" value={form.login_username} onChange={handleChange} />
-        </label>
+        <div className="field">
+          <label htmlFor="ca-username">Username</label>
+          <input
+            id="ca-username"
+            name="login_username"
+            type="text"
+            value={form.login_username}
+            onChange={handleChange}
+            autoComplete="username"
+            required
+          />
+          <p className="help">You'll use this to log in.</p>
+        </div>
 
-        <label style={styles.label}>
-          Password
-          <input style={styles.input} name="password" type="password" value={form.password} onChange={handleChange} />
-        </label>
+        <div className="field">
+          <label htmlFor="ca-password">Password</label>
+          <input
+            id="ca-password"
+            name="password"
+            type="password"
+            value={form.password}
+            onChange={handleChange}
+            autoComplete="new-password"
+            aria-describedby="ca-password-help"
+            required
+          />
+          <p className="help" id="ca-password-help">
+            At least 8 characters, including an uppercase letter, a lowercase
+            letter, a number, and a symbol.
+          </p>
+        </div>
 
-        <label style={styles.label}>
-          Confirm password
-          <input style={styles.input} name="confirm_password" type="password" value={form.confirm_password} onChange={handleChange} />
-        </label>
+        <div className="field">
+          <label htmlFor="ca-confirm">Confirm password</label>
+          <input
+            id="ca-confirm"
+            name="confirm_password"
+            type="password"
+            value={form.confirm_password}
+            onChange={handleChange}
+            autoComplete="new-password"
+            required
+          />
+        </div>
 
-        <p style={styles.hint}>Needs an uppercase letter, lowercase letter, number, and symbol.</p>
-
-        <button type="submit" style={styles.button}>Open account</button>
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+          {busy ? "Opening your account…" : "Open account"}
+        </button>
       </form>
     </div>
   );
 }
-
-const styles = {
-  wrapper: { display: "flex", justifyContent: "center", alignItems: "center", minHeight: "80vh" },
-  form: { width: "100%", maxWidth: 340, display: "flex", flexDirection: "column", gap: "1.1rem" },
-  title: { fontFamily: "Fraunces, serif", color: "#0b3d2e", margin: 0 },
-  label: { display: "flex", flexDirection: "column", gap: "0.35rem", fontSize: "0.85rem", color: "#6b6455", fontWeight: 600 },
-  input: { border: "none", borderBottom: "1.5px solid #d8d2c2", background: "transparent", padding: "0.5rem 0.1rem", fontSize: "1rem", outline: "none", color: "#1c1c1c" },
-  button: { marginTop: "0.5rem", padding: "0.8rem", border: "none", borderRadius: 6, background: "#0b3d2e", color: "#faf8f2", fontWeight: 600, fontSize: "0.95rem", cursor: "pointer" },
-  hint: { fontSize: "0.78rem", color: "#7a7364", margin: 0 },
-  error: { background: "#fbeceb", border: "1px solid #f0c7c4", color: "#b3261e", fontSize: "0.85rem", padding: "0.6rem 0.8rem", borderRadius: 6, margin: 0 },
-  accountId: { fontFamily: "monospace", fontSize: "1.6rem", fontWeight: 600, color: "#0b3d2e", margin: 0 },
-};
