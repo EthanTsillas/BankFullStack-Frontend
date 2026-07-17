@@ -1,0 +1,60 @@
+.app-shell {
+  min-height: 100vh;
+  background: #faf8f2;
+  font-family: "Inter", sans-serif;
+}
+
+.back-btn {
+  border: none;
+  background: none;
+  color: #0b3d2e;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 1.25rem 1.5rem;
+  cursor: pointer;
+}
+
+.home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  text-align: center;
+  padding: 2rem;
+}
+
+.home h1 {
+  font-size: 2rem;
+  color: #0b3d2e;
+  margin: 0 0 0.5rem;
+}
+
+.home p {
+  color: #6b6455;
+  margin: 0 0 2rem;
+}
+
+.home-buttons {
+  display: flex;
+  gap: 1rem;
+}
+
+.home-buttons button {
+  padding: 0.8rem 1.75rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid #0b3d2e;
+}
+
+.home-buttons button:first-child {
+  background: #0b3d2e;
+  color: #faf8f2;
+}
+
+.home-buttons .secondary {
+  background: transparent;
+  color: #0b3d2e;
+}
